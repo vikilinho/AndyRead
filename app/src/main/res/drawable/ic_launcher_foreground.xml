@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Subtle drop shadow beneath book cover -->
+    <path
+        android:fillColor="#40050B16"
+        android:pathData="M26,41 C26,39.5 27.2,38.5 28.8,38.5 L54,42 L79.2,38.5 C80.8,38.5 82,39.5 82,41 L82,73.5 C82,75.2 80.7,76.5 79,76.5 L54,80 L29,76.5 C27.3,76.5 26,75.2 26,73.5 Z" />
+
+    <!-- Hardcover linen binding shell (warm amber-gold trim) -->
+    <path android:pathData="M25.5,38.5 C25.5,37 26.8,36 28.4,36 L54,39.5 L79.6,36 C81.2,36 82.5,37 82.5,38.5 L82.5,70.5 C82.5,72 81.2,73.2 79.6,73.2 L54,76.8 L28.4,73.2 C26.8,73.2 25.5,72 25.5,70.5 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="25.5"
+                android:startY="36"
+                android:endX="82.5"
+                android:endY="76.8">
+                <item android:color="#D99B43" android:offset="0.0" />
+                <item android:color="#A86B22" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Left open parchment page -->
+    <path android:pathData="M29,34.5 C36.5,32.2 46.2,33.2 53.5,37.8 L53.5,72.2 C46.2,67.8 36.5,67 29,69.2 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="29"
+                android:startY="52"
+                android:endX="53.5"
+                android:endY="52">
+                <item android:color="#FFFDF8" android:offset="0.0" />
+                <item android:color="#F6EBD4" android:offset="0.82" />
+                <item android:color="#E4D3B4" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Right open parchment page -->
+    <path android:pathData="M79,34.5 C71.5,32.2 61.8,33.2 54.5,37.8 L54.5,72.2 C61.8,67.8 71.5,67 79,69.2 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="54.5"
+                android:startY="52"
+                android:endX="79"
+                android:endY="52">
+                <item android:color="#E0CCA8" android:offset="0.0" />
+                <item android:color="#F3E5C8" android:offset="0.22" />
+                <item android:color="#FCF6E8" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Center spine crease -->
+    <path
+        android:fillColor="#B89B72"
+        android:pathData="M53.3,37.8 L54.7,37.8 L54.7,72.5 L53.3,72.5 Z" />
+
+    <!-- Subtle editorial text lines on the left page -->
+    <path
+        android:fillColor="#66243B63"
+        android:pathData="M33.5,43.5 C38,42.7 43.5,43 48.2,44.4 L48.2,46.2 C43.5,44.8 38,44.5 33.5,45.3 Z" />
+    <path
+        android:fillColor="#4D243B63"
+        android:pathData="M33.5,49.5 C38,48.7 43.5,49 48.2,50.4 L48.2,52.1 C43.5,50.7 38,50.4 33.5,51.2 Z" />
+    <path
+        android:fillColor="#4D243B63"
+        android:pathData="M33.5,55.5 C38,54.7 43.5,55 48.2,56.4 L48.2,58.1 C43.5,56.7 38,56.4 33.5,57.2 Z" />
+    <path
+        android:fillColor="#3D243B63"
+        android:pathData="M33.5,61.5 C37,60.9 40.8,61 44.5,61.9 L44.5,63.6 C40.8,62.7 37,62.6 33.5,63.2 Z" />
+
+    <!-- Subtle editorial text lines on the right page (around bookmark ribbon) -->
+    <path
+        android:fillColor="#4D243B63"
+        android:pathData="M59.5,55.8 C64.2,54.6 69.5,54.3 74.2,55.1 L74.2,56.8 C69.5,56 64.2,56.3 59.5,57.5 Z" />
+    <path
+        android:fillColor="#3D243B63"
+        android:pathData="M59.5,61.8 C63.5,60.8 67.8,60.5 71.5,61.1 L71.5,62.8 C67.8,62.2 63.5,62.5 59.5,63.5 Z" />
+
+    <!-- Silk ribbon bookmark with crisp swallowtail notch -->
+    <path android:pathData="M62.5,33.6 L71.5,33.0 L71.5,52.8 L67,49.2 L62.5,52.8 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="67"
+                android:startY="33"
+                android:endX="67"
+                android:endY="53">
+                <item android:color="#E86A4A" android:offset="0.0" />
+                <item android:color="#C44536" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Warm twilight reading spark above book center -->
+    <path
+        android:fillColor="#F7D488"
+        android:pathData="M54,22.5 L55.4,26.6 L59.5,28 L55.4,29.4 L54,33.5 L52.6,29.4 L48.5,28 L52.6,26.6 Z" />
+</vector>

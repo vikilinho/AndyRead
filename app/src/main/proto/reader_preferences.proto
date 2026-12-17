@@ -1,0 +1,65 @@
+syntax = "proto3";
+
+option java_package = "com.andyread.data.local.datastore.proto";
+option java_multiple_files = true;
+
+enum ReaderThemeProto {
+  READER_THEME_UNSPECIFIED = 0;
+  READER_THEME_LIGHT = 1;
+  READER_THEME_SEPIA = 2;
+  READER_THEME_DARK = 3;
+  READER_THEME_OLED_BLACK = 4;
+}
+
+enum ReaderFontFamilyProto {
+  READER_FONT_UNSPECIFIED = 0;
+  READER_FONT_SERIF = 1;
+  READER_FONT_SANS_SERIF = 2;
+  READER_FONT_MONOSPACE = 3;
+  READER_FONT_OPEN_DYSLEXIC = 4;
+}
+
+enum TextAlignmentProto {
+  TEXT_ALIGNMENT_UNSPECIFIED = 0;
+  TEXT_ALIGNMENT_LEFT = 1;
+  TEXT_ALIGNMENT_JUSTIFY = 2;
+}
+
+enum ScrollModeProto {
+  SCROLL_MODE_UNSPECIFIED = 0;
+  SCROLL_MODE_CONTINUOUS_VERTICAL = 1;
+  SCROLL_MODE_PAGED_HORIZONTAL = 2;
+}
+
+enum LibraryLayoutModeProto {
+  LIBRARY_LAYOUT_UNSPECIFIED = 0;
+  LIBRARY_LAYOUT_GRID = 1;
+  LIBRARY_LAYOUT_LIST = 2;
+}
+
+enum LibrarySortOrderProto {
+  LIBRARY_SORT_UNSPECIFIED = 0;
+  LIBRARY_SORT_LAST_OPENED = 1;
+  LIBRARY_SORT_TITLE = 2;
+  LIBRARY_SORT_AUTHOR = 3;
+  LIBRARY_SORT_RECENTLY_ADDED = 4;
+  LIBRARY_SORT_PROGRESS = 5;
+}
+
+message ReaderPreferencesProto {
+  ReaderThemeProto theme = 1;
+  ReaderFontFamilyProto font_family = 2;
+  float font_size_sp = 3;
+  float line_height_multiplier = 4;
+  int32 horizontal_margin_dp = 5;
+  int32 paragraph_spacing_dp = 6;
+  float warmth_filter = 7;
+  ScrollModeProto scroll_mode = 8;
+  LibraryLayoutModeProto library_layout_mode = 9;
+  LibrarySortOrderProto library_sort_order = 10;
+  bool keep_screen_on = 11;
+  bool smart_margin_crop = 12;
+  TextAlignmentProto text_alignment = 13;
+  bool volume_key_navigation = 14;
+  float auto_scroll_speed_dp_per_sec = 15;
+}
