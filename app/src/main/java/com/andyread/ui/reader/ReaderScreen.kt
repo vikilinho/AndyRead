@@ -14,6 +14,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
@@ -63,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -71,6 +74,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -96,7 +100,8 @@ fun ReaderScreen(
     onNavigateBack: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val palette = uiState.preferences.theme.toSurfacePalette()
+    val effectiveAppearance by viewModel.effectiveAppearance.collectAsStateWithLifecycle()
+    val palette = effectiveAppearance.theme.toSurfacePalette()
     val lifecycleOwner = LocalLifecycleOwner.current
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -266,7 +271,7 @@ fun ReaderScreen(
                 EpubContinuousReaderView(
                     preparedBook = uiState.preparedEpub!!,
                     epubCacheBaseDir = viewModel.epubCacheBaseDir,
-                    preferences = uiState.preferences,
+                    preferences = effectiveAppearance,
                     highlights = uiState.highlights,
                     initialChapterIndex = uiState.currentUnitIndex,
                     initialChapterOffsetFraction = uiState.currentUnitOffsetFraction,
@@ -299,8 +304,8 @@ fun ReaderScreen(
                 PdfContinuousReaderView(
                     engine = uiState.pdfEngine!!,
                     pageCount = uiState.pdfPageCount,
-                    readerTheme = uiState.preferences.theme,
-                    smartMarginCrop = uiState.smartMarginCropEnabled,
+                    readerTheme = effectiveAppearance.theme,
+                    smartMarginCrop = effectiveAppearance.smartMarginCrop,
                     initialPageIndex = uiState.currentUnitIndex,
                     initialOffsetFraction = uiState.currentUnitOffsetFraction,
                     navigationCommand = uiState.navigationCommand,
@@ -365,9 +370,10 @@ fun ReaderScreen(
                 bookTitle = uiState.book?.title ?: "Reader",
                 subtitle = uiState.currentChapterOrPageTitle.ifBlank { uiState.book?.author.orEmpty() },
                 isPdf = uiState.book?.format == BookFormat.PDF,
-                smartMarginCropEnabled = uiState.smartMarginCropEnabled,
+                smartMarginCropEnabled = effectiveAppearance.smartMarginCrop,
                 isBookmarked = uiState.isCurrentPositionBookmarked,
                 isAutoScrollActive = uiState.isAutoScrollActive,
+                hasCustomBookAppearance = uiState.hasCustomBookAppearance,
                 palette = palette,
                 onNavigateBack = {
                     viewModel.onLifecyclePause()
@@ -447,7 +453,7 @@ fun ReaderScreen(
         )
 
         // Hardware-accelerated, non-intercepting Blue-Light Warmth amber overlay (0% - 60%)
-        val warmthIntensity = uiState.preferences.warmthFilter.coerceIn(0f, 0.60f)
+        val warmthIntensity = effectiveAppearance.warmthFilter.coerceIn(0f, 0.60f)
         if (warmthIntensity > 0.005f) {
             Box(
                 modifier = Modifier
@@ -467,7 +473,7 @@ fun ReaderScreen(
             isSearching = uiState.isSearching,
             isPdfScannedImageOnly = uiState.isPdfScannedImageOnly,
             pdfEngine = uiState.pdfEngine,
-            readerTheme = uiState.preferences.theme,
+            readerTheme = effectiveAppearance.theme,
             palette = palette,
             onQueryChange = viewModel::onSearchQueryChange,
             onSelectResult = viewModel::onSelectSearchResult,
@@ -506,9 +512,12 @@ fun ReaderScreen(
     if (uiState.isAppearanceSheetVisible && uiState.book != null) {
         ReaderAppearanceStudioSheet(
             bookFormat = uiState.book!!.format,
-            preferences = uiState.preferences,
+            preferences = uiState.studioDisplayedPreferences,
+            editScope = uiState.appearanceEditScope,
+            hasCustomBookAppearance = uiState.hasCustomBookAppearance,
             palette = palette,
             onDismiss = viewModel::onDismissAppearanceSheet,
+            onSelectEditScope = viewModel::onSelectAppearanceEditScope,
             onSelectTheme = viewModel::onSelectReaderTheme,
             onWarmthChange = viewModel::onWarmthFilterChange,
             onSelectFontFamily = viewModel::onSelectFontFamily,
@@ -519,7 +528,8 @@ fun ReaderScreen(
             onSelectTextAlignment = viewModel::onSelectTextAlignment,
             onToggleSmartMarginCrop = viewModel::onToggleSmartMarginCrop,
             onToggleVolumeKeyNavigation = viewModel::onToggleVolumeKeyNavigation,
-            onResetAppearance = viewModel::onResetAppearance
+            onResetAppearance = viewModel::onResetAppearance,
+            onResetBookOverridesToGlobal = viewModel::onResetBookOverridesToGlobal
         )
     }
 
@@ -605,6 +615,7 @@ private fun ReaderTopToolbar(
     smartMarginCropEnabled: Boolean,
     isBookmarked: Boolean,
     isAutoScrollActive: Boolean,
+    hasCustomBookAppearance: Boolean,
     palette: ReaderSurfacePalette,
     onNavigateBack: () -> Unit,
     onOpenSearch: () -> Unit,
@@ -723,12 +734,42 @@ private fun ReaderTopToolbar(
                     )
                 }
 
-                IconButton(onClick = onOpenAppearanceStudio) {
-                    Icon(
-                        imageVector = Icons.Rounded.TextFormat,
-                        contentDescription = "Reading Appearance & Comfort Studio",
-                        tint = palette.content
-                    )
+                if (hasCustomBookAppearance) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = palette.accent.copy(alpha = 0.16f),
+                        modifier = Modifier
+                            .padding(end = 4.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable(onClick = onOpenAppearanceStudio)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.TextFormat,
+                                contentDescription = "Reading Appearance & Comfort Studio (Custom overrides active)",
+                                tint = palette.accent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "Custom",
+                                fontSize = 10.sp,
+                                color = palette.accent,
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    }
+                } else {
+                    IconButton(onClick = onOpenAppearanceStudio) {
+                        Icon(
+                            imageVector = Icons.Rounded.TextFormat,
+                            contentDescription = "Reading Appearance & Comfort Studio",
+                            tint = palette.content
+                        )
+                    }
                 }
             }
             HorizontalDivider(

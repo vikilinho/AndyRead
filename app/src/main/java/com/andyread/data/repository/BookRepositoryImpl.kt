@@ -1,6 +1,7 @@
 package com.andyread.data.repository
 
 import android.net.Uri
+import com.andyread.data.local.db.BookAppearanceOverrideDao
 import com.andyread.data.local.db.BookDao
 import com.andyread.data.local.db.BookEntity
 import com.andyread.data.local.db.BookmarkDao
@@ -11,6 +12,7 @@ import com.andyread.data.local.db.toDomain
 import com.andyread.data.local.db.toEntity
 import com.andyread.data.local.storage.BookFileManager
 import com.andyread.domain.model.Book
+import com.andyread.domain.model.BookAppearanceOverride
 import com.andyread.domain.model.BookFormat
 import com.andyread.domain.model.Bookmark
 import com.andyread.domain.model.DailyReadingSummary
@@ -36,6 +38,7 @@ class BookRepositoryImpl(
     private val bookmarkDao: BookmarkDao,
     private val highlightDao: HighlightDao,
     private val readingSessionDao: ReadingSessionDao,
+    private val appearanceOverrideDao: BookAppearanceOverrideDao,
     private val fileManager: BookFileManager,
     private val pdfMetadataExtractor: PdfMetadataExtractor,
     private val epubMetadataExtractor: EpubMetadataExtractor
@@ -264,4 +267,21 @@ class BookRepositoryImpl(
             timestamp = System.currentTimeMillis()
         )
     }
+
+    override fun observeAppearanceOverride(bookId: String): Flow<BookAppearanceOverride?> =
+        appearanceOverrideDao.observeOverrideForBook(bookId).map { it?.toDomain() }
+
+    override suspend fun upsertAppearanceOverride(override: BookAppearanceOverride) =
+        withContext(Dispatchers.IO) {
+            if (override.hasAnyOverride) {
+                appearanceOverrideDao.upsertOverride(override.toEntity())
+            } else {
+                appearanceOverrideDao.deleteOverrideForBook(override.bookId)
+            }
+        }
+
+    override suspend fun clearAppearanceOverride(bookId: String) =
+        withContext(Dispatchers.IO) {
+            appearanceOverrideDao.deleteOverrideForBook(bookId)
+        }
 }

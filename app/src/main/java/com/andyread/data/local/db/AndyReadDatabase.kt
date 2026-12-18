@@ -13,9 +13,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ReadingProgressEntity::class,
         BookmarkEntity::class,
         HighlightEntity::class,
-        ReadingSessionEntity::class
+        ReadingSessionEntity::class,
+        BookAppearanceOverrideEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class AndyReadDatabase : RoomDatabase() {
@@ -23,6 +24,7 @@ abstract class AndyReadDatabase : RoomDatabase() {
     abstract fun bookmarkDao(): BookmarkDao
     abstract fun highlightDao(): HighlightDao
     abstract fun readingSessionDao(): ReadingSessionDao
+    abstract fun bookAppearanceOverrideDao(): BookAppearanceOverrideDao
 
     companion object {
         private const val DATABASE_NAME = "andyread.db"
@@ -47,13 +49,36 @@ abstract class AndyReadDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `book_appearance_overrides` (
+                        `bookId` TEXT NOT NULL,
+                        `themeName` TEXT,
+                        `fontFamily` TEXT,
+                        `fontSizeSp` REAL,
+                        `lineHeight` REAL,
+                        `paragraphSpacingDp` REAL,
+                        `horizontalMarginDp` REAL,
+                        `textAlign` TEXT,
+                        `warmthIntensity` REAL,
+                        `smartMarginCrop` INTEGER,
+                        PRIMARY KEY(`bookId`),
+                        FOREIGN KEY(`bookId`) REFERENCES `books`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun create(context: Context): AndyReadDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 AndyReadDatabase::class.java,
                 DATABASE_NAME
             )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }

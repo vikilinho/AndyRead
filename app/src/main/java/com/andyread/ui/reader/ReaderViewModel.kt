@@ -4,7 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.andyread.di.AppContainer
+import com.andyread.domain.model.AppearanceEditScope
 import com.andyread.domain.model.Book
+import com.andyread.domain.model.BookAppearanceOverride
 import com.andyread.domain.model.BookFormat
 import com.andyread.domain.model.Bookmark
 import com.andyread.domain.model.Highlight
@@ -14,10 +16,12 @@ import com.andyread.domain.model.MarkdownNotesExporter
 import com.andyread.domain.model.ReaderErrorKind
 import com.andyread.domain.model.ReaderFontFamily
 import com.andyread.domain.model.ReaderNavigationCommand
+import com.andyread.domain.model.ReaderPreferences
 import com.andyread.domain.model.ReaderTextAlignment
 import com.andyread.domain.model.ReaderTheme
 import com.andyread.domain.model.TocItem
 import com.andyread.domain.model.ViewportScrollDirection
+import com.andyread.domain.model.resolveEffectiveAppearance
 import com.andyread.domain.repository.BookRepository
 import com.andyread.domain.repository.ReaderPreferencesRepository
 import com.andyread.domain.usecase.DeleteBookUseCase
@@ -37,10 +41,13 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -75,6 +82,21 @@ class ReaderViewModel(
 
     private val _uiState = MutableStateFlow(ReaderUiState())
     val uiState: StateFlow<ReaderUiState> = _uiState.asStateFlow()
+
+    /**
+     * Resolved effective appearance combining global Proto DataStore preferences with any
+     * per-book Room overrides using null-coalescing.
+     */
+    val effectiveAppearance: StateFlow<ReaderPreferences> = combine(
+        preferencesRepository.preferences,
+        bookRepository.observeAppearanceOverride(bookId)
+    ) { global, override ->
+        resolveEffectiveAppearance(global, override)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000L),
+        initialValue = ReaderPreferences()
+    )
 
     private val positionUpdatesFlow = MutableSharedFlow<ReadingPositionSnapshot>(
         extraBufferCapacity = 64
@@ -111,8 +133,19 @@ class ReaderViewModel(
 
     private fun observePreferences() {
         viewModelScope.launch {
-            preferencesRepository.preferences.collect { prefs ->
-                _uiState.update { it.copy(preferences = prefs) }
+            combine(
+                preferencesRepository.preferences,
+                bookRepository.observeAppearanceOverride(bookId)
+            ) { global, override ->
+                Triple(global, override, resolveEffectiveAppearance(global, override))
+            }.collect { (global, override, effective) ->
+                _uiState.update { current ->
+                    current.copy(
+                        preferences = effective,
+                        globalPreferences = global,
+                        bookAppearanceOverride = override
+                    )
+                }
             }
         }
     }
@@ -537,9 +570,15 @@ class ReaderViewModel(
     }
 
     fun onOpenAppearanceSheet() {
-        _uiState.update {
-            it.copy(
+        _uiState.update { current ->
+            val defaultScope = if (current.hasCustomBookAppearance) {
+                AppearanceEditScope.THIS_BOOK
+            } else {
+                AppearanceEditScope.ALL_BOOKS
+            }
+            current.copy(
                 isAppearanceSheetVisible = true,
+                appearanceEditScope = defaultScope,
                 isTocSheetVisible = false,
                 isSearchSheetVisible = false,
                 isAutoScrollPlaying = false,
@@ -550,6 +589,10 @@ class ReaderViewModel(
 
     fun onDismissAppearanceSheet() {
         _uiState.update { it.copy(isAppearanceSheetVisible = false) }
+    }
+
+    fun onSelectAppearanceEditScope(scope: AppearanceEditScope) {
+        _uiState.update { it.copy(appearanceEditScope = scope) }
     }
 
     // --- Teleprompter Auto-Scroll ---
@@ -843,47 +886,126 @@ class ReaderViewModel(
         }
     }
 
-    // --- Appearance & Comfort Studio ---
+    // --- Appearance & Comfort Studio (Scoped: This Book vs. All Books) ---
+
+    private fun updateCurrentBookOverride(
+        transform: (BookAppearanceOverride) -> BookAppearanceOverride
+    ) {
+        val current = _uiState.value.bookAppearanceOverride ?: BookAppearanceOverride(bookId = bookId)
+        val updated = transform(current)
+        viewModelScope.launch {
+            bookRepository.upsertAppearanceOverride(updated)
+        }
+    }
 
     fun onSelectReaderTheme(theme: ReaderTheme) {
-        viewModelScope.launch { preferencesRepository.setReaderTheme(theme) }
+        when (_uiState.value.appearanceEditScope) {
+            AppearanceEditScope.THIS_BOOK -> updateCurrentBookOverride { it.copy(themeName = theme.name) }
+            AppearanceEditScope.ALL_BOOKS -> viewModelScope.launch {
+                preferencesRepository.setReaderTheme(theme)
+            }
+        }
     }
 
     fun onWarmthFilterChange(intensity: Float) {
-        viewModelScope.launch { preferencesRepository.setWarmthFilter(intensity) }
+        val clamped = intensity.coerceIn(0f, 0.60f)
+        when (_uiState.value.appearanceEditScope) {
+            AppearanceEditScope.THIS_BOOK -> updateCurrentBookOverride { it.copy(warmthIntensity = clamped) }
+            AppearanceEditScope.ALL_BOOKS -> viewModelScope.launch {
+                preferencesRepository.setWarmthFilter(clamped)
+            }
+        }
     }
 
     fun onSelectFontFamily(fontFamily: ReaderFontFamily) {
-        viewModelScope.launch { preferencesRepository.updateTypography(fontFamily = fontFamily) }
+        when (_uiState.value.appearanceEditScope) {
+            AppearanceEditScope.THIS_BOOK -> updateCurrentBookOverride { it.copy(fontFamily = fontFamily.name) }
+            AppearanceEditScope.ALL_BOOKS -> viewModelScope.launch {
+                preferencesRepository.updateTypography(fontFamily = fontFamily)
+            }
+        }
     }
 
     fun onFontSizeChange(fontSizeSp: Float) {
-        viewModelScope.launch { preferencesRepository.updateTypography(fontSizeSp = fontSizeSp) }
+        val clamped = fontSizeSp.coerceIn(14f, 32f)
+        when (_uiState.value.appearanceEditScope) {
+            AppearanceEditScope.THIS_BOOK -> updateCurrentBookOverride { it.copy(fontSizeSp = clamped) }
+            AppearanceEditScope.ALL_BOOKS -> viewModelScope.launch {
+                preferencesRepository.updateTypography(fontSizeSp = clamped)
+            }
+        }
     }
 
     fun onLineHeightChange(lineHeightMultiplier: Float) {
-        viewModelScope.launch { preferencesRepository.updateTypography(lineHeightMultiplier = lineHeightMultiplier) }
+        val clamped = lineHeightMultiplier.coerceIn(1.2f, 2.2f)
+        when (_uiState.value.appearanceEditScope) {
+            AppearanceEditScope.THIS_BOOK -> updateCurrentBookOverride { it.copy(lineHeight = clamped) }
+            AppearanceEditScope.ALL_BOOKS -> viewModelScope.launch {
+                preferencesRepository.updateTypography(lineHeightMultiplier = clamped)
+            }
+        }
     }
 
     fun onParagraphSpacingChange(spacingDp: Int) {
-        viewModelScope.launch { preferencesRepository.updateTypography(paragraphSpacingDp = spacingDp) }
+        val clamped = spacingDp.coerceIn(8, 32)
+        when (_uiState.value.appearanceEditScope) {
+            AppearanceEditScope.THIS_BOOK -> updateCurrentBookOverride { it.copy(paragraphSpacingDp = clamped.toFloat()) }
+            AppearanceEditScope.ALL_BOOKS -> viewModelScope.launch {
+                preferencesRepository.updateTypography(paragraphSpacingDp = clamped)
+            }
+        }
     }
 
     fun onHorizontalMarginChange(marginDp: Int) {
-        viewModelScope.launch { preferencesRepository.updateTypography(horizontalMarginDp = marginDp) }
+        val clamped = marginDp.coerceIn(8, 32)
+        when (_uiState.value.appearanceEditScope) {
+            AppearanceEditScope.THIS_BOOK -> updateCurrentBookOverride { it.copy(horizontalMarginDp = clamped.toFloat()) }
+            AppearanceEditScope.ALL_BOOKS -> viewModelScope.launch {
+                preferencesRepository.updateTypography(horizontalMarginDp = clamped)
+            }
+        }
     }
 
     fun onSelectTextAlignment(alignment: ReaderTextAlignment) {
-        viewModelScope.launch { preferencesRepository.updateTypography(textAlignment = alignment) }
+        when (_uiState.value.appearanceEditScope) {
+            AppearanceEditScope.THIS_BOOK -> updateCurrentBookOverride { it.copy(textAlign = alignment.name) }
+            AppearanceEditScope.ALL_BOOKS -> viewModelScope.launch {
+                preferencesRepository.updateTypography(textAlignment = alignment)
+            }
+        }
     }
 
     fun onResetAppearance() {
         viewModelScope.launch { preferencesRepository.resetReaderAppearance() }
     }
 
+    fun onResetBookOverridesToGlobal() {
+        viewModelScope.launch {
+            bookRepository.clearAppearanceOverride(bookId)
+            _uiState.update {
+                it.copy(
+                    appearanceEditScope = AppearanceEditScope.ALL_BOOKS,
+                    statusMessage = "Reset to global defaults"
+                )
+            }
+        }
+    }
+
     fun onToggleSmartMarginCrop() {
-        val next = !_uiState.value.preferences.smartMarginCrop
-        viewModelScope.launch { preferencesRepository.setSmartMarginCrop(next) }
+        val state = _uiState.value
+        val usePerBook = if (state.isAppearanceSheetVisible) {
+            state.appearanceEditScope == AppearanceEditScope.THIS_BOOK
+        } else {
+            state.hasCustomBookAppearance
+        }
+
+        if (usePerBook) {
+            val next = !state.preferences.smartMarginCrop
+            updateCurrentBookOverride { it.copy(smartMarginCrop = next) }
+        } else {
+            val next = !state.globalPreferences.smartMarginCrop
+            viewModelScope.launch { preferencesRepository.setSmartMarginCrop(next) }
+        }
     }
 
     fun onToggleVolumeKeyNavigation() {

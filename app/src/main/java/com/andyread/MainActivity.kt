@@ -26,19 +26,29 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         splashScreen.setOnExitAnimationListener { splashViewProvider ->
-            val iconView = splashViewProvider.iconView
-            val rootView = splashViewProvider.view
+            try {
+                val rootView = splashViewProvider.view
+                // Android 12+ may hand over a warm/lockscreen SplashScreenView whose platform
+                // iconView is null; core-splashscreen's getter uses `!!`, so guard defensively.
+                val iconView = runCatching { splashViewProvider.iconView }.getOrNull()
 
-            val scaleX = ObjectAnimator.ofFloat(iconView, View.SCALE_X, 1f, 1.12f)
-            val scaleY = ObjectAnimator.ofFloat(iconView, View.SCALE_Y, 1f, 1.12f)
-            val fadeOut = ObjectAnimator.ofFloat(rootView, View.ALPHA, 1f, 0f)
+                val animators = buildList {
+                    add(ObjectAnimator.ofFloat(rootView, View.ALPHA, 1f, 0f))
+                    if (iconView != null) {
+                        add(ObjectAnimator.ofFloat(iconView, View.SCALE_X, 1f, 1.12f))
+                        add(ObjectAnimator.ofFloat(iconView, View.SCALE_Y, 1f, 1.12f))
+                    }
+                }
 
-            AnimatorSet().apply {
-                interpolator = DecelerateInterpolator()
-                duration = 260L
-                playTogether(scaleX, scaleY, fadeOut)
-                doOnEnd { splashViewProvider.remove() }
-                start()
+                AnimatorSet().apply {
+                    interpolator = DecelerateInterpolator()
+                    duration = 240L
+                    playTogether(animators)
+                    doOnEnd { runCatching { splashViewProvider.remove() } }
+                    start()
+                }
+            } catch (_: Throwable) {
+                runCatching { splashViewProvider.remove() }
             }
         }
 

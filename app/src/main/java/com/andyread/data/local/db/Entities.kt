@@ -128,6 +128,31 @@ data class DailyReadingAggregateRow(
     val totalUnitsRead: Int
 )
 
+@Entity(
+    tableName = "book_appearance_overrides",
+    foreignKeys = [
+        ForeignKey(
+            entity = BookEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["bookId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ]
+)
+data class BookAppearanceOverrideEntity(
+    @PrimaryKey
+    val bookId: String,
+    val themeName: String? = null,
+    val fontFamily: String? = null,
+    val fontSizeSp: Float? = null,
+    val lineHeight: Float? = null,
+    val paragraphSpacingDp: Float? = null,
+    val horizontalMarginDp: Float? = null,
+    val textAlign: String? = null,
+    val warmthIntensity: Float? = null,
+    val smartMarginCrop: Boolean? = null
+)
+
 data class BookWithProgress(
     @Embedded val book: BookEntity,
     @Relation(

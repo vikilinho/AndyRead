@@ -1,6 +1,7 @@
 package com.andyread.data.local.db
 
 import com.andyread.domain.model.Book
+import com.andyread.domain.model.BookAppearanceOverride
 import com.andyread.domain.model.BookFormat
 import com.andyread.domain.model.Bookmark
 import com.andyread.domain.model.Highlight
@@ -76,4 +77,30 @@ fun Highlight.toEntity(): HighlightEntity = HighlightEntity(
     note = note,
     colorHex = colorHex,
     createdAt = createdAt
+)
+
+fun BookAppearanceOverrideEntity.toDomain(): BookAppearanceOverride = BookAppearanceOverride(
+    bookId = bookId,
+    themeName = themeName,
+    fontFamily = fontFamily,
+    fontSizeSp = fontSizeSp,
+    lineHeight = lineHeight,
+    paragraphSpacingDp = paragraphSpacingDp,
+    horizontalMarginDp = horizontalMarginDp,
+    textAlign = textAlign,
+    warmthIntensity = warmthIntensity,
+    smartMarginCrop = smartMarginCrop
+)
+
+fun BookAppearanceOverride.toEntity(): BookAppearanceOverrideEntity = BookAppearanceOverrideEntity(
+    bookId = bookId,
+    themeName = themeName,
+    fontFamily = fontFamily,
+    fontSizeSp = fontSizeSp,
+    lineHeight = lineHeight,
+    paragraphSpacingDp = paragraphSpacingDp,
+    horizontalMarginDp = horizontalMarginDp,
+    textAlign = textAlign,
+    warmthIntensity = warmthIntensity,
+    smartMarginCrop = smartMarginCrop
 )

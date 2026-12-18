@@ -117,3 +117,19 @@ interface ReadingSessionDao {
         upsertSession(updated)
     }
 }
+
+@Dao
+interface BookAppearanceOverrideDao {
+
+    @Query("SELECT * FROM book_appearance_overrides WHERE bookId = :bookId LIMIT 1")
+    fun observeOverrideForBook(bookId: String): Flow<BookAppearanceOverrideEntity?>
+
+    @Query("SELECT * FROM book_appearance_overrides WHERE bookId = :bookId LIMIT 1")
+    suspend fun getOverrideForBook(bookId: String): BookAppearanceOverrideEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertOverride(override: BookAppearanceOverrideEntity)
+
+    @Query("DELETE FROM book_appearance_overrides WHERE bookId = :bookId")
+    suspend fun deleteOverrideForBook(bookId: String)
+}

@@ -35,6 +35,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -55,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.andyread.data.local.datastore.ReaderPreferencesDataSource
+import com.andyread.domain.model.AppearanceEditScope
 import com.andyread.domain.model.BookFormat
 import com.andyread.domain.model.ReaderFontFamily
 import com.andyread.domain.model.ReaderPreferences
@@ -70,8 +74,11 @@ import kotlin.math.roundToInt
 fun ReaderAppearanceStudioSheet(
     bookFormat: BookFormat,
     preferences: ReaderPreferences,
+    editScope: AppearanceEditScope,
+    hasCustomBookAppearance: Boolean,
     palette: ReaderSurfacePalette,
     onDismiss: () -> Unit,
+    onSelectEditScope: (AppearanceEditScope) -> Unit,
     onSelectTheme: (ReaderTheme) -> Unit,
     onWarmthChange: (Float) -> Unit,
     onSelectFontFamily: (ReaderFontFamily) -> Unit,
@@ -82,7 +89,8 @@ fun ReaderAppearanceStudioSheet(
     onSelectTextAlignment: (ReaderTextAlignment) -> Unit,
     onToggleSmartMarginCrop: () -> Unit,
     onToggleVolumeKeyNavigation: () -> Unit,
-    onResetAppearance: () -> Unit
+    onResetAppearance: () -> Unit,
+    onResetBookOverridesToGlobal: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -108,7 +116,7 @@ fun ReaderAppearanceStudioSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Reading Comfort Studio",
                         style = MaterialTheme.typography.titleLarge,
@@ -125,19 +133,82 @@ fun ReaderAppearanceStudioSheet(
                     )
                 }
 
-                TextButton(onClick = onResetAppearance) {
-                    Icon(
-                        imageVector = Icons.Rounded.RestartAlt,
-                        contentDescription = null,
-                        tint = palette.accent,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Reset",
-                        color = palette.accent,
-                        style = MaterialTheme.typography.labelMedium
-                    )
+                if (editScope == AppearanceEditScope.ALL_BOOKS) {
+                    TextButton(onClick = onResetAppearance) {
+                        Icon(
+                            imageVector = Icons.Rounded.RestartAlt,
+                            contentDescription = null,
+                            tint = palette.accent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Reset",
+                            color = palette.accent,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+            }
+
+            // Scope Segmented Toggle: "This Book" vs "All Books (Default)"
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val scopes = AppearanceEditScope.entries
+                SingleChoiceSegmentedButtonRow(
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    scopes.forEachIndexed { index, scope ->
+                        val isSelected = editScope == scope
+                        SegmentedButton(
+                            selected = isSelected,
+                            onClick = { onSelectEditScope(scope) },
+                            shape = SegmentedButtonDefaults.itemShape(
+                                index = index,
+                                count = scopes.size
+                            ),
+                            colors = SegmentedButtonDefaults.colors(
+                                activeContainerColor = palette.accent.copy(alpha = 0.18f),
+                                activeContentColor = palette.accent,
+                                activeBorderColor = palette.accent,
+                                inactiveContainerColor = Color.Transparent,
+                                inactiveContentColor = palette.content,
+                                inactiveBorderColor = palette.secondaryContent.copy(alpha = 0.32f)
+                            )
+                        ) {
+                            Text(
+                                text = scope.displayLabel,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                    }
+                }
+
+                if (hasCustomBookAppearance) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (editScope == AppearanceEditScope.THIS_BOOK) {
+                                "Custom overrides active for this book"
+                            } else {
+                                "Book overrides take priority over defaults"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = palette.secondaryContent,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = onResetBookOverridesToGlobal) {
+                            Text(
+                                text = "Reset to Global Defaults",
+                                color = palette.accent,
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                    }
                 }
             }
 

@@ -1,6 +1,7 @@
 package com.andyread.domain.repository
 
 import com.andyread.domain.model.Book
+import com.andyread.domain.model.BookAppearanceOverride
 import com.andyread.domain.model.Bookmark
 import com.andyread.domain.model.Highlight
 import com.andyread.domain.model.LibraryFormatFilter
@@ -40,4 +41,8 @@ interface BookRepository {
         addedSeconds: Long,
         addedUnits: Int
     )
+
+    fun observeAppearanceOverride(bookId: String): Flow<BookAppearanceOverride?>
+    suspend fun upsertAppearanceOverride(override: BookAppearanceOverride)
+    suspend fun clearAppearanceOverride(bookId: String)
 }

@@ -1,6 +1,8 @@
 package com.andyread.ui.reader
 
+import com.andyread.domain.model.AppearanceEditScope
 import com.andyread.domain.model.Book
+import com.andyread.domain.model.BookAppearanceOverride
 import com.andyread.domain.model.Bookmark
 import com.andyread.domain.model.Highlight
 import com.andyread.domain.model.InBookSearchResult
@@ -26,6 +28,9 @@ data class PendingHighlightSelection(
 data class ReaderUiState(
     val book: Book? = null,
     val preferences: ReaderPreferences = ReaderPreferences(),
+    val globalPreferences: ReaderPreferences = ReaderPreferences(),
+    val bookAppearanceOverride: BookAppearanceOverride? = null,
+    val appearanceEditScope: AppearanceEditScope = AppearanceEditScope.ALL_BOOKS,
     val currentProgress: Float = 0f,
     val currentChapterOrPageTitle: String = "",
     val currentUnitIndex: Int = 0,
@@ -67,4 +72,18 @@ data class ReaderUiState(
 
     val isCurrentPositionBookmarked: Boolean
         get() = bookmarks.any { it.unitIndex == currentUnitIndex }
+
+    val hasCustomBookAppearance: Boolean
+        get() = bookAppearanceOverride?.hasAnyOverride == true
+
+    /**
+     * Settings displayed in the Appearance Studio sheet:
+     * - When editing "This Book", reflects the effective appearance for this book.
+     * - When editing "All Books (Default)", reflects global Proto DataStore defaults.
+     */
+    val studioDisplayedPreferences: ReaderPreferences
+        get() = when (appearanceEditScope) {
+            AppearanceEditScope.THIS_BOOK -> preferences
+            AppearanceEditScope.ALL_BOOKS -> globalPreferences
+        }
 }

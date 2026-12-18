@@ -73,6 +73,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
             bookmarkDao = database.bookmarkDao(),
             highlightDao = database.highlightDao(),
             readingSessionDao = database.readingSessionDao(),
+            appearanceOverrideDao = database.bookAppearanceOverrideDao(),
             fileManager = bookFileManager,
             pdfMetadataExtractor = pdfMetadataExtractor,
             epubMetadataExtractor = epubMetadataExtractor
